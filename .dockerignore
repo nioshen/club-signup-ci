@@ -1,0 +1,11 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+*.db
+*.db-journal
+uploads/
+tests/
+.vscode/
+.ci_last.json
+.github/
