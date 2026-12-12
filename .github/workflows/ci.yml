@@ -1,0 +1,73 @@
+# 第 15 週：CI/CD（持續整合／持續部署）
+# 每次 push 到 main、或開 Pull Request，GitHub 會借你一台「乾淨的電腦」，照下面的步驟自動檢查。
+# 在 GitHub 網頁的「Actions」分頁可以看到每一次的結果：綠色 ✓＝通過、紅色 ✗＝失敗。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:            # 有人開 PR：先測過再決定要不要合併
+  workflow_dispatch:       # 在 Actions 分頁按「Run workflow」手動跑一次
+
+permissions:
+  contents: read           # 這份流程只需要「讀」程式碼
+
+jobs:
+  # ── 第 1 段：持續整合（CI）──────────────────────────────
+  test:
+    name: 自動測試（pytest）
+    runs-on: ubuntu-latest          # GitHub 提供的 Linux 電腦，每次都是全新的
+    timeout-minutes: 10             # 卡住 10 分鐘就自動停止，不浪費額度
+    steps:
+      - name: 1. 取得程式碼
+        uses: actions/checkout@v7
+
+      - name: 2. 安裝 Python 3.13（和 Render 一樣的版本）
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip                # 記住下載過的套件，第二次會比較快
+
+      - name: 3. 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 4. 跑測試
+        run: pytest -q
+
+      - name: 5. 失敗時通知 Telegram（有設定 Secrets 才會送）
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python ci_notify.py failure
+
+  # ── 第 2 段：持續部署（CD），選做 ─────────────────────────
+  # 做法 A（建議、最簡單）：Render → Settings → Auto-Deploy 選「After CI Checks Pass」，
+  #                         這一段什麼都不用設定，會自動略過。
+  # 做法 B：Render 的 Auto-Deploy 選「Off」，把 Deploy Hook 網址存成 Secret「RENDER_DEPLOY_HOOK_URL」，
+  #         測試通過後由這一段叫 Render 部署，並等新版本上線後做冒煙測試。
+  #         （做法 A、B 只能選一個，不然會部署兩次。）
+  deploy:
+    name: 部署到 Render（做法 B）
+    needs: test                     # test 通過才會執行；test 失敗就不部署
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 1. 取得程式碼
+        uses: actions/checkout@v7
+
+      - name: 2. 安裝 Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: 3. 叫 Render 部署、等新版本上線、冒煙測試
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          pip install httpx
+          python ci_deploy.py
