@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>幹部：通知中心</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎪</text></svg>">
+  <link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+<!-- 第 15 週改版：每一頁上面都有同一條導覽列 -->
+<nav class="navbar navbar-expand bg-white border-bottom mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="/">🎪 社團活動報名</a>
+    <div class="navbar-nav ms-auto">
+      <a class="nav-link" href="/">活動</a>
+      <a class="nav-link" href="/static/me.html">我的報名</a>
+      <a class="nav-link active" aria-current="page" href="/static/manage.html">幹部</a>
+    </div>
+  </div>
+</nav>
+<main class="container mb-5">
+  <h1 class="h3 mb-3">幹部專區</h1>
+  <!-- 幹部的兩個頁面：用分頁標籤切換 -->
+  <ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link" href="/static/manage.html">📋 活動管理</a></li>
+    <li class="nav-item"><a class="nav-link active" aria-current="page" href="/static/notifications.html">🔔 通知中心</a></li>
+  </ul>
+  <p class="text-muted">有人報名、額滿、取消時，網站會自動通知幹部。下面可以看每一則通知送到哪、成功還是失敗。</p>
+
+  <div id="login-box" class="card p-3 mb-4 d-none" style="max-width: 420px">
+    <h2 class="h5">幹部登入</h2>
+    <form onsubmit="doLogin(event)">
+      <input id="username" class="form-control mb-2" placeholder="帳號" autocomplete="username" required>
+      <input id="password" type="password" class="form-control mb-2" placeholder="密碼" autocomplete="current-password" required>
+      <button class="btn btn-primary w-100">登入</button>
+      <div class="form-text">範例帳號：officer／officer123</div>
+      <div id="login-msg" class="mt-2 small text-danger"></div>
+    </form>
+  </div>
+
+  <div id="main" class="d-none">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      <span id="who" class="me-2"></span>
+      <button class="btn btn-primary" onclick="sendTest()">🔔 測試所有勾選的通道</button>
+      <button class="btn btn-outline-secondary" onclick="refresh()">重新整理</button>
+      <button class="btn btn-link" onclick="logout()">登出</button>
+    </div>
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="h6 mb-1">通知通道：勾選要開哪些，再一個一個按「測試」</h2>
+        <div class="small text-muted mb-2">還沒設定金鑰的通道，請看最下面的說明</div>
+        <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+          <thead><tr><th>開啟</th><th>通道</th><th>設定狀態</th><th>測試</th></tr></thead>
+          <tbody id="channels"></tbody>
+        </table>
+        </div>
+        <button class="btn btn-success btn-sm" onclick="saveChannels()">💾 儲存勾選</button>
+        <span id="ch-msg" class="small ms-2"></span>
+      </div>
+    </div>
+    <div id="msg"></div>
+    <h2 class="h6">通知紀錄</h2>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle bg-white">
+      <thead><tr><th class="d-none d-md-table-cell">#</th><th>時間</th><th class="d-none d-md-table-cell">種類</th><th>內容</th><th>狀態</th><th class="d-none d-md-table-cell">各通道結果</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="teach small text-muted p-3 mt-4">💡 教學說明（第 14 週）：金鑰設在環境變數（Colab 的 ⑥）；這裡只決定「開哪些通道」。伺服器重新啟動會回到 NOTIFY_CHANNELS 的設定。</div>
+</main>
+<script src="/static/auth.js"></script>
+<script>
+const KIND = { registration: "📝 新報名", full: "🈵 額滿", cancel: "↩️ 取消", test: "🔔 測試" };
+const CH_NAME = { console: "console（伺服器 log）", telegram: "Telegram", discord: "Discord", line: "LINE", email: "Email（Gmail）" };
+const STATUS = { sent: '<span class="badge bg-success">成功</span>', failed: '<span class="badge bg-danger">失敗</span>', pending: '<span class="badge bg-secondary">等待中</span>' };
+
+async function doLogin(e) {
+  e.preventDefault();
+  try { await login(username.value, password.value); start(); }
+  catch (err) { document.getElementById("login-msg").textContent = err.message; }
+}
+
+async function start() {
+  const me = await whoami();
+  if (!me) { document.getElementById("login-box").classList.remove("d-none"); return; }
+  document.getElementById("login-box").classList.add("d-none");
+  document.getElementById("main").classList.remove("d-none");
+  document.getElementById("who").textContent = `你好，${me.display_name}（${me.role}）`;
+  refresh();
+}
+
+async function refresh() {
+  const res = await authFetch("/notifications");
+  if (!res.ok) { document.getElementById("msg").innerHTML = `<div class="alert alert-warning">${await errorText(res)}</div>`; return; }
+  const rows = await res.json();
+  document.getElementById("rows").innerHTML = rows.map((n) => `<tr>
+    <td class="d-none d-md-table-cell">${n.id}</td>
+    <td class="small text-nowrap">${new Date(n.created_at + (n.created_at.endsWith("Z") ? "" : "Z")).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</td>
+    <td class="text-nowrap d-none d-md-table-cell">${KIND[n.kind] || esc(n.kind)}</td>
+    <td style="white-space: pre-line; min-width: 11rem">${esc(n.text)}</td>
+    <td>${STATUS[n.status] || esc(n.status)}</td>
+    <td class="small d-none d-md-table-cell">${esc(n.result)}</td>
+    <td>${n.status === "failed" ? `<button class="btn btn-sm btn-outline-danger" onclick="retry(${n.id})">重送</button>` : ""}</td>
+  </tr>`).join("") || '<tr><td colspan="7" class="text-muted">還沒有通知：去報名一個活動試試看</td></tr>';
+  const ch = await (await authFetch("/notifications/channels")).json();
+  document.getElementById("channels").innerHTML = Object.entries(ch).map(([k, v]) => `<tr>
+    <td><input type="checkbox" class="form-check-input ch-box" value="${k}" ${v.enabled ? "checked" : ""}></td>
+    <td>${CH_NAME[k] || esc(k)}</td>
+    <td>${v.configured ? '<span class="badge bg-success">✅ 設定好了</span>' : '<span class="badge bg-warning text-dark">⚠️ 沒設金鑰</span>'}</td>
+    <td><button class="btn btn-sm btn-outline-primary text-nowrap" onclick="sendTest('${k}')">測試</button></td>
+  </tr>`).join("");
+}
+
+async function saveChannels() {
+  const enabled = [...document.querySelectorAll(".ch-box:checked")].map((b) => b.value);
+  const res = await authFetch("/notifications/channels", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
+  const msg = document.getElementById("ch-msg");
+  if (!res.ok) { msg.className = "small ms-2 text-danger"; msg.textContent = await errorText(res); return; }
+  const on = Object.entries(await res.json()).filter(([, v]) => v.enabled).map(([k]) => k);
+  msg.className = "small ms-2 text-success";
+  msg.textContent = `已儲存：之後的通知會送到 ${on.join("、")}` + (enabled.length ? "" : "（全部沒勾，所以留 console）");
+  refresh();
+}
+
+async function sendTest(channel) {
+  const url = channel ? `/notifications/test?channel=${encodeURIComponent(channel)}` : "/notifications/test";
+  const res = await authFetch(url, { method: "POST" });
+  const who = channel ? (CH_NAME[channel] || channel) : "所有勾選的通道";
+  document.getElementById("msg").innerHTML = res.ok
+    ? `<div class="alert alert-info">已送出到 ${esc(who)}（202）：看看手機有沒有收到；下面表格第一列就是結果</div>`
+    : `<div class="alert alert-danger">${await errorText(res)}</div>`;
+  setTimeout(refresh, 1500);
+}
+
+async function retry(id) {
+  const res = await authFetch(`/notifications/${id}/retry`, { method: "POST" });
+  if (!res.ok) alert(await errorText(res));
+  setTimeout(refresh, 800);
+}
+
+start();
+</script>
+</body>
+</html>

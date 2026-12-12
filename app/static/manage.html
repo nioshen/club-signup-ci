@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>幹部：活動管理</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎪</text></svg>">
+  <link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+<!-- 第 15 週改版：每一頁上面都有同一條導覽列 -->
+<nav class="navbar navbar-expand bg-white border-bottom mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="/">🎪 社團活動報名</a>
+    <div class="navbar-nav ms-auto">
+      <a class="nav-link" href="/">活動</a>
+      <a class="nav-link" href="/static/me.html">我的報名</a>
+      <a class="nav-link active" aria-current="page" href="/static/manage.html">幹部</a>
+    </div>
+  </div>
+</nav>
+<main class="container mb-5">
+  <h1 class="h3 mb-3">幹部專區</h1>
+  <!-- 幹部的兩個頁面：用分頁標籤切換 -->
+  <ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link active" aria-current="page" href="/static/manage.html">📋 活動管理</a></li>
+    <li class="nav-item"><a class="nav-link" href="/static/notifications.html">🔔 通知中心</a></li>
+  </ul>
+
+  <!-- 第 12 週：登入。帳密送到 /auth/token，拿到 token 後存在 sessionStorage -->
+  <div id="login-box" class="card p-3 mb-4 d-none" style="max-width: 420px">
+    <h2 class="h5">幹部登入</h2>
+    <form onsubmit="doLogin(event)">
+      <div class="mb-2">
+        <label for="username" class="form-label">帳號</label>
+        <input id="username" class="form-control" autocomplete="username" required>
+      </div>
+      <div class="mb-2">
+        <label for="password" class="form-label">密碼</label>
+        <input id="password" type="password" class="form-control" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary w-100">登入</button>
+      <div class="form-text">範例帳號：officer／officer123（學生帳號登入後會看到 403）</div>
+      <div id="login-msg" class="mt-2 small"></div>
+    </form>
+  </div>
+  <div id="user-bar" class="alert alert-success d-none d-flex justify-content-between align-items-center"></div>
+
+  <div class="table-responsive">
+  <table class="table align-middle bg-white">
+    <thead><tr><th class="d-none d-md-table-cell">#</th><th class="d-none d-md-table-cell">海報</th><th>名稱</th><th>日期</th><th>人數／名額</th><th>操作</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  </div>
+
+  <h2 class="h5 mt-4">新增活動</h2>
+  <!-- 每個欄位都有 label：只靠 placeholder，一開始打字提示就消失了 -->
+  <form id="create-form" class="card p-3" onsubmit="submitNewEvent(event)">
+    <div class="row g-2">
+    <div class="col-md-4"><label for="title" class="form-label">活動名稱</label><input id="title" class="form-control" placeholder="例如 桌遊之夜" required maxlength="50"></div>
+    <div class="col-md-3"><label for="location" class="form-label">地點</label><input id="location" class="form-control" placeholder="例如 B101" maxlength="50"></div>
+    <div class="col-md-2"><label for="date" class="form-label">日期</label><input id="date" type="date" class="form-control" required></div>
+    <div class="col-md-1"><label for="capacity" class="form-label">名額</label><input id="capacity" type="number" class="form-control" min="1" value="20" required></div>
+    <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">＋ 新增</button></div>
+    </div>
+  </form>
+  <div id="msg" class="mt-3" aria-live="polite"></div>
+
+  <!-- 第 11 週：上傳海報。HTML 表單只會送 GET、POST，所以用 fetch＋FormData 送 PUT（FormData 會自動用 multipart/form-data） -->
+  <h2 class="h5 mt-4">上傳活動海報</h2>
+  <form id="poster-form" class="card p-3" onsubmit="uploadPoster(event)">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label for="poster-event" class="form-label">活動</label>
+        <select id="poster-event" class="form-select" required></select>
+      </div>
+      <div class="col-md-5">
+        <label for="poster-file" class="form-label">海報圖片（JPG、PNG、WebP，2 MB 以內）</label>
+        <!-- accept 只是讓選檔視窗先過濾，不是安全檢查：後端還是要檢查 -->
+        <input id="poster-file" name="file" type="file" class="form-control" accept="image/jpeg,image/png,image/webp" required onchange="previewPoster(this)">
+      </div>
+      <div class="col-md-2"><img id="poster-preview" class="img-fluid rounded d-none" alt="預覽"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100">⬆ 上傳</button></div>
+    </div>
+    <div id="poster-msg" class="mt-3 small"></div>
+  </form>
+
+  <div class="teach small text-muted p-3 mt-4">💡 教學說明：查詢活動用 GET（第 9 週）；「新增」送 POST、「改名額」送 PATCH、「刪除」送 DELETE；「上傳」用 PUT 送海報（第 11 週）；這些操作都要用幹部帳號登入（第 12 週）。按 F12 → Network 可以看到每個請求。</div>
+</main>
+<script src="/static/auth.js"></script>
+<script src="/static/manage.js"></script>
+</body>
+</html>

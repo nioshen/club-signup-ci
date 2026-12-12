@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的報名</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎪</text></svg>">
+  <link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+<!-- 第 15 週改版：每一頁上面都有同一條導覽列 -->
+<nav class="navbar navbar-expand bg-white border-bottom mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="/">🎪 社團活動報名</a>
+    <div class="navbar-nav ms-auto">
+      <a class="nav-link" href="/">活動</a>
+      <a class="nav-link active" aria-current="page" href="/static/me.html">我的報名</a>
+      <a class="nav-link" href="/static/manage.html">幹部</a>
+    </div>
+  </div>
+</nav>
+<main class="container mb-5" style="max-width: 860px">
+  <h1 class="h3 mb-3">我的報名</h1>
+
+  <!-- 沒登入：註冊／登入 -->
+  <div id="guest" class="row g-4 d-none">
+    <div class="col-md-6">
+      <form class="card p-3" onsubmit="doLogin(event)">
+        <h2 class="h5">已經有帳號：登入</h2>
+        <label for="login-user" class="form-label">學號</label>
+        <input id="login-user" class="form-control mb-2" autocomplete="username" required>
+        <label for="login-pass" class="form-label">密碼</label>
+        <input id="login-pass" type="password" class="form-control mb-3" autocomplete="current-password" required>
+        <button class="btn btn-primary">登入</button>
+        <div class="form-text">範例帳號：112000001／student123（陳小安）</div>
+        <div id="login-msg" class="small mt-2"></div>
+      </form>
+    </div>
+    <div class="col-md-6">
+      <form class="card p-3" onsubmit="doRegister(event)">
+        <h2 class="h5">第一次使用：註冊</h2>
+        <label for="reg-sid" class="form-label">學號（也是帳號）</label>
+        <input id="reg-sid" class="form-control mb-2" pattern="\d{9}" inputmode="numeric" required>
+        <label for="reg-name" class="form-label">姓名</label>
+        <input id="reg-name" class="form-control mb-2" maxlength="20" required>
+        <label for="reg-pass" class="form-label">密碼</label>
+        <!-- autocomplete="new-password"：讓密碼管理員幫忙產生強密碼 -->
+        <input id="reg-pass" type="password" class="form-control" minlength="8" maxlength="64" autocomplete="new-password" required aria-describedby="pass-help">
+        <div id="pass-help" class="form-text mb-3">至少 8 個字。建議用好記的長句子，例如「雨天-圖書館-喝拿鐵」</div>
+        <button class="btn btn-outline-primary">註冊</button>
+        <div id="reg-msg" class="small mt-2"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 已登入：我的報名 -->
+  <div id="member" class="d-none">
+    <div class="alert alert-success d-flex justify-content-between align-items-center">
+      <span id="hello"></span>
+      <button class="btn btn-sm btn-outline-secondary" onclick="logout()">登出</button>
+    </div>
+    <div class="table-responsive">
+    <table class="table align-middle bg-white">
+      <thead><tr><th>活動</th><th>日期</th><th class="d-none d-md-table-cell">報名姓名</th><th class="d-none d-md-table-cell">備註</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="teach small text-muted p-3 mt-4">💡 教學說明（第 12 週故事 14）：登入後只看得到、也只取消得了「自己的」報名；伺服器從 token 知道你是誰，不用送學號。</div>
+</main>
+
+<script src="/static/auth.js"></script>
+<script>
+const show = (id, html, type) => (document.getElementById(id).innerHTML = `<span class="text-${type}">${html}</span>`);
+
+async function render() {
+  const me = await whoami();
+  document.getElementById("guest").classList.toggle("d-none", !!me);
+  document.getElementById("member").classList.toggle("d-none", !me);
+  if (!me) return;
+  document.getElementById("hello").innerHTML = `你好，<b>${esc(me.display_name)}</b>（${esc(me.username)}）`;
+  const res = await authFetch("/users/me/registrations");     // 不用送學號：伺服器從 token 知道你是誰
+  const rows = await res.json();
+  document.getElementById("rows").innerHTML = rows.length ? rows.map((r) => `
+    <tr><td>${esc(r.event_title)}</td><td>${r.event_date}</td><td class="d-none d-md-table-cell">${esc(r.name)}</td><td class="d-none d-md-table-cell">${esc(r.note)}</td>
+      <td><button class="btn btn-sm btn-outline-danger" onclick="cancel(${r.id})">取消</button></td></tr>`).join("")
+    : `<tr><td colspan="5" class="text-muted">還沒有報名任何活動，<a href="/">去看看有哪些活動</a></td></tr>`;
+}
+
+async function doLogin(ev) {
+  ev.preventDefault();
+  try {
+    await login(document.getElementById("login-user").value, document.getElementById("login-pass").value);
+    render();
+  } catch (e) { show("login-msg", esc(e.message), "danger"); }
+}
+
+async function doRegister(ev) {
+  ev.preventDefault();
+  const body = {
+    student_id: document.getElementById("reg-sid").value,
+    name: document.getElementById("reg-name").value,
+    password: document.getElementById("reg-pass").value,
+  };
+  const res = await fetch("/auth/register", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (res.status !== 201) { show("reg-msg", await errorText(res), "danger"); return; }
+  await login(body.student_id, body.password);                  // 註冊成功就直接登入
+  render();
+}
+
+async function cancel(id) {
+  if (!confirm("確定取消這筆報名？")) return;
+  const res = await authFetch(`/registrations/${id}`, { method: "DELETE" });
+  if (res.status === 204) render();
+  else show("msg", await errorText(res), "danger");             // 403：不是你的
+}
+
+render();
+</script>
+</body>
+</html>
