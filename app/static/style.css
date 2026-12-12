@@ -1,0 +1,25 @@
+/* 全站共用樣式（每一頁都載入） */
+body { background: #f7f6f2; }
+h1 { color: #075b5a; }
+.navbar-brand { color: #075b5a !important; font-weight: 700; }
+.navbar .nav-link.active { color: #075b5a; font-weight: 600; border-bottom: 2px solid #075b5a; }
+.card { border-color: #d5dedc; }
+
+/* 第 11 週：活動海報；第 15 週：沒有海報時用分類圖示，不佔太多空間 */
+.poster { height: 160px; object-fit: cover; }
+.poster-empty { height: 96px; display: flex; align-items: center; justify-content: center;
+                font-size: 2.6rem; background: #eef2f1; }
+.cat-social { background: #fdf1e3; }
+.cat-study  { background: #e6f0fb; }
+.cat-sport  { background: #e7f5ec; }
+
+/* 第 15 週：選到的活動加外框；額滿的活動變淡 */
+.event-card { transition: box-shadow .2s, border-color .2s; }
+.event-card.selected { border: 2px solid #0d6efd; box-shadow: 0 0 0 4px rgba(13, 110, 253, .15); }
+.event-card.is-full { opacity: .65; }
+
+/* 教學說明：和正式畫面分開，放在每頁最下面 */
+.teach { background: #fff; border: 1px dashed #c9d3d1; border-radius: .5rem; }
+
+/* 手機上的表格：標題不要一個字一行；太寬時外面的 .table-responsive 可以左右滑 */
+.table th { white-space: nowrap; }
