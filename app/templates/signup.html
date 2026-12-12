@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>報名：{{ event.title }}｜{{ app_name }}</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎪</text></svg>">
+  <link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-expand bg-white border-bottom mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="/">🎪 {{ app_name }}</a>
+    <div class="navbar-nav ms-auto">
+      <a class="nav-link active" aria-current="page" href="/">活動</a>
+      <a class="nav-link" href="/static/me.html">我的報名</a>
+      <a class="nav-link" href="/static/manage.html">幹部</a>
+    </div>
+  </div>
+</nav>
+
+{% set WEEK = "一二三四五六日" %}
+{% set left = event.capacity - event.registered %}
+<main class="container mb-5" style="max-width: 720px">
+  <p><a href="/">← 回活動列表</a></p>
+  <h1 class="h3">報名：{{ event.title }}</h1>
+  <p class="mb-3">
+    <span class="me-3">📅 {{ event.date.strftime("%Y/%m/%d") }}（{{ WEEK[event.date.weekday()] }}）</span>
+    <span class="me-3">📍 {{ event.location or "地點待公布" }}</span>
+    <span class="text-muted">已報名 {{ event.registered }} / {{ event.capacity }} 人{% if left > 0 %}，還剩 {{ left }} 位{% endif %}</span>
+  </p>
+  {% if event.poster_url %}<img src="{{ event.poster_url }}" alt="{{ event.title }} 海報" class="img-fluid rounded mb-3" style="max-height: 240px">{% endif %}
+
+  {% if demo == "novalidate" %}
+  <div class="alert alert-warning">示範模式：已關掉瀏覽器的檢查（novalidate），送出後由<strong>後端</strong>檢查。</div>
+  {% endif %}
+  {% if errors._form %}<div class="alert alert-danger">{{ errors._form }}</div>{% endif %}
+
+  {% if full %}
+  <div class="alert alert-secondary">活動已額滿，無法報名。<a href="/">看看其他活動</a></div>
+  {% else %}
+  <!-- 傳統表單：action＝送去哪、method＝用什麼方法；沒有檔案，所以用預設的 urlencoded -->
+  <form action="/events/{{ event.id }}/signup" method="post" class="card p-4" {% if demo == "novalidate" %}novalidate{% endif %}>
+    <input type="hidden" name="demo" value="{{ demo }}">
+    <p class="small text-muted mb-3"><span class="text-danger">*</span> 是必填</p>
+
+    <div class="mb-3">
+      <!-- label 的 for 對到 input 的 id：點文字也能把游標移進輸入框，螢幕報讀器也唸得出來 -->
+      <label for="student_id" class="form-label">學號 <span class="text-danger">*</span></label>
+      <input id="student_id" name="student_id" class="form-control {% if errors.student_id %}is-invalid{% endif %}"
+             value="{{ values.student_id or '' }}" required pattern="\d{9}" maxlength="9" placeholder="例如 112000123"
+             inputmode="numeric" autocomplete="off" aria-describedby="student_id_help">
+      {% if not errors.student_id %}<div id="student_id_help" class="form-text">9 碼數字</div>{% endif %}
+      {% if errors.student_id %}<div class="invalid-feedback">{{ errors.student_id }}</div>{% endif %}
+    </div>
+
+    <div class="mb-3">
+      <label for="name" class="form-label">姓名 <span class="text-danger">*</span></label>
+      <input id="name" name="name" class="form-control {% if errors.name %}is-invalid{% endif %}"
+             value="{{ values.name or '' }}" required maxlength="20" autocomplete="name" placeholder="例如 王小明">
+      {% if errors.name %}<div class="invalid-feedback">{{ errors.name }}</div>{% endif %}
+    </div>
+
+    <div class="mb-3">
+      <label for="email" class="form-label">Email（選填，活動有變動時通知你）</label>
+      <input id="email" name="email" type="email" class="form-control {% if errors.email %}is-invalid{% endif %}"
+             value="{{ values.email or '' }}" maxlength="100" autocomplete="email" placeholder="例如 abc@example.com">
+      {% if errors.email %}<div class="invalid-feedback">{{ errors.email }}</div>{% endif %}
+    </div>
+
+    <div class="mb-3">
+      <label for="note" class="form-label">備註（選填）</label>
+      <textarea id="note" name="note" rows="2" maxlength="200" placeholder="例如 吃素、會晚到 10 分鐘"
+                class="form-control {% if errors.note %}is-invalid{% endif %}">{{ values.note or '' }}</textarea>
+      {% if errors.note %}<div class="invalid-feedback">{{ errors.note }}</div>{% endif %}
+    </div>
+
+    <div class="form-check mb-4">
+      <input id="agree" name="agree" type="checkbox" class="form-check-input {% if errors.agree %}is-invalid{% endif %}"
+             {% if values.agree %}checked{% endif %} required>
+      <label for="agree" class="form-check-label">我同意社團只把資料用在本次活動聯絡 <span class="text-danger">*</span></label>
+      {% if errors.agree %}<div class="invalid-feedback">{{ errors.agree }}</div>{% endif %}
+    </div>
+
+    <button class="btn btn-success btn-lg w-100">送出報名</button>
+  </form>
+  {% endif %}
+
+  <div class="teach small text-muted p-3 mt-4">💡 教學說明（第 11 週）：這一頁是傳統 HTML 表單（不用 JavaScript）＋ FastAPI Form()＋PRG。
+    <a href="?demo=novalidate">關掉瀏覽器檢查試試看</a></div>
+</main>
+</body>
+</html>

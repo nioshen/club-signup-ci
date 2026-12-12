@@ -1,1 +1,36 @@
-x
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>報名完成｜{{ app_name }}</title>
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎪</text></svg>">
+  <link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-expand bg-white border-bottom mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="/">🎪 {{ app_name }}</a>
+    <div class="navbar-nav ms-auto">
+      <a class="nav-link active" aria-current="page" href="/">活動</a>
+      <a class="nav-link" href="/static/me.html">我的報名</a>
+      <a class="nav-link" href="/static/manage.html">幹部</a>
+    </div>
+  </div>
+</nav>
+<main class="container mb-5" style="max-width: 720px">
+  <div class="card p-4 text-center">
+    <div style="font-size: 3rem" aria-hidden="true">🎉</div>
+    <h1 class="h3">報名完成</h1>
+    <p class="mb-1">{{ name }}，你已報名「<b>{{ event.title }}</b>」</p>
+    <p class="text-muted">報名編號 {{ rid }}｜📅 {{ event.date.strftime("%Y/%m/%d") }}｜📍 {{ event.location or "地點待公布" }}</p>
+    <div class="d-flex gap-2 justify-content-center flex-wrap">
+      <a class="btn btn-primary" href="/">回活動列表</a>
+      <a class="btn btn-outline-primary" href="/static/me.html">看我的報名</a>
+    </div>
+  </div>
+  <div class="teach small text-muted p-3 mt-4">💡 教學說明：這一頁是用 GET 打開的，按 F5 重新整理不會再送一次報名（PRG 的好處）。</div>
+</main>
+</body>
+</html>
