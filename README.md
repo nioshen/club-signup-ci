@@ -32,7 +32,7 @@
 
 ```
 pip install -r requirements.txt
-pytest -q                     # 185 passed
+pytest -q                     # 188 passed
 python ci_lab.py run          # 照 ci.yml 的步驟跑一次，顯示可不可以部署
 python ci_lab.py break capacity   # 放一個 bug 看 CI 變紅；python ci_lab.py fix 修回來
 fastapi dev app/main.py
