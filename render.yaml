@@ -1,0 +1,36 @@
+# Render Blueprint：在 Render 按「New → Blueprint」選這個儲存庫，就會照這份設定建立網站
+# 文件：https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: club-signup
+    runtime: python
+    plan: free                       # 免費方案：15 分鐘沒人用會休眠，下一次開啟要等約 1 分鐘
+    region: singapore                # 離台灣最近的機房
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    # 第 15 週：GitHub Actions 的測試（CI）通過才部署；測試失敗，線上維持舊版本
+    # （做法 B 用 Deploy Hook 時改成 'off'；三種值：commit、checksPass、'off'）
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.9
+      - key: APP_ENV
+        value: production
+      - key: JWT_SECRET_KEY          # Render 自動產生一串亂碼，不用自己想
+        generateValue: true
+      - key: ADMIN_SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PASSWORD          # 建立時 Render 會請你輸入（不寫在檔案裡）
+        sync: false
+      - key: SEED_OFFICER_PASSWORD
+        sync: false
+      - key: DATABASE_URL            # 留空白＝用 SQLite（資料會不見）；貼 Supabase 連線字串＝資料會留著
+        sync: false
+      # 第 14 週：訊息通知（不需要的通道留空白即可；金鑰一律 sync: false，不寫在檔案裡）
+      - key: NOTIFY_CHANNELS
+        value: console,telegram
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

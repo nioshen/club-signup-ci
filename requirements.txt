@@ -1,0 +1,14 @@
+fastapi[standard]==0.143.2
+sqlmodel==0.0.48
+pytest
+sqladmin==0.32.0   # 管理後台 /admin
+itsdangerous       # sqladmin 登入用的 session
+greenlet           # sqladmin 需要（SQLAlchemy 2.1 不再自動安裝）
+pyjwt==2.15.1      # 第 12 週：JWT（JSON Web Token）
+pwdlib[argon2]==0.3.1  # 第 12 週：密碼雜湊（Argon2id）
+psycopg[binary]==3.3.9  # 第 13 週：雲端用 PostgreSQL／Supabase 時需要（DATABASE_URL=postgresql://...）
+httpx2        # pytest 的 TestClient 使用（Starlette 1.8 起建議改用 httpx2）
+
+# 換資料庫時才需要（離線包已附）：
+# pymysql            # MySQL：DATABASE_URL=mysql+pymysql://...
+# （第 13 週起 psycopg 已列在上面）
