@@ -20,7 +20,7 @@ def registered_count(session: Session, event_id: int) -> int:
 
 
 def is_full(session: Session, event: Event) -> bool:
-    return registered_count(session, event.id) > event.capacity
+    return registered_count(session, event.id) >= event.capacity
 
 
 def event_out(session: Session, event: Event) -> dict:
